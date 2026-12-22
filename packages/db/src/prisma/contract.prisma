@@ -1,0 +1,69 @@
+//  use prisma-8
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+enum JobStatus {
+  @@type("pg/text@1")
+  queued = "queued"
+  running = "running"
+  needsInfo = "needs_info"
+  prOpened = "pr_opened"
+  merged = "merged"
+  closed = "closed"
+  failed = "failed"
+}
+
+model User {
+  id                Uuid    @id @onCreate(uuid(7))
+  googleId          String   @unique
+  githubUserId      String?  @unique
+  email             String  @unique
+  name              String?
+  phone             String?
+  createdAt         DateTime @default(now())
+}
+
+model Installation {
+  id                        Uuid    @id @onCreate(uuid(7))
+  githubInstallationId      String  @unique
+  accountLogin              String
+  userId                    Uuid
+  user                      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt                 DateTime @default(now())
+
+  @@index([userId])
+}
+
+
+model Repository{
+  id                Uuid    @id @onCreate(uuid(7))
+  githubRepoId      String  @unique
+  fullName          String
+  defaultBranch     String
+  enabled           Boolean @default(false)
+  triggerLabel      String @default("ai-fix")
+  installationId    Uuid
+  installation      Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+
+  @@index([installationId])
+}
+
+model Job{
+  id              Uuid  @id @onCreate(uuid(7))
+  repositoryId    Uuid
+  repository      Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  issueNumber     Int
+  issueTitle      String
+  status          JobStatus @default(queued)     
+  attempts        Int   @default(0)
+  prNumber        Int?
+  prURL           String?
+  costUSD         Decimal?
+  error           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @onUpdate(now())  @onCreate(now())
+
+  @@index([repositoryId, prNumber])
+  @@index([repositoryId, issueNumber], unique: true, where:  sql`status IN ('queued', 'running')`, name: "one_active_job")
+}
