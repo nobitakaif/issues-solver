@@ -14,10 +14,14 @@ node_modules
 data
 # Testing
 coverage
-
+.claude
+.cursor
+.agents
+.devin
 # Turbo
 .turbo
-
+target
+data
 # Vercel
 .vercel
 

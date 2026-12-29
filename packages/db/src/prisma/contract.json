@@ -79,6 +79,20 @@
                   }
                 }
               },
+              "githubAvatarUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "githubEmail": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "githubInstallationId": {
                 "nullable": false,
                 "type": {
@@ -126,6 +140,12 @@
                 },
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "githubAvatarUrl": {
+                  "column": "githubAvatarUrl"
+                },
+                "githubEmail": {
+                  "column": "githubEmail"
                 },
                 "githubInstallationId": {
                   "column": "githubInstallationId"
@@ -401,6 +421,13 @@
           },
           "User": {
             "fields": {
+              "avatarUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -418,6 +445,13 @@
                   "kind": "scalar"
                 }
               },
+              "emailVerified": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "githubUserId": {
                 "nullable": true,
                 "type": {
@@ -426,7 +460,7 @@
                 }
               },
               "googleId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -446,6 +480,13 @@
                   "kind": "scalar"
                 }
               },
+              "passwordHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "phone": {
                 "nullable": true,
                 "type": {
@@ -457,11 +498,17 @@
             "relations": {},
             "storage": {
               "fields": {
+                "avatarUrl": {
+                  "column": "avatarUrl"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
                 "email": {
                   "column": "email"
+                },
+                "emailVerified": {
+                  "column": "emailVerified"
                 },
                 "githubUserId": {
                   "column": "githubUserId"
@@ -474,6 +521,9 @@
                 },
                 "name": {
                   "column": "name"
+                },
+                "passwordHash": {
+                  "column": "passwordHash"
                 },
                 "phone": {
                   "column": "phone"
@@ -510,6 +560,16 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "githubAvatarUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "githubEmail": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "githubInstallationId": {
                   "codecId": "pg/text@1",
@@ -817,6 +877,11 @@
             },
             "User": {
               "columns": {
+                "avatarUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -834,6 +899,15 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "emailVerified": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "githubUserId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -842,7 +916,7 @@
                 "googleId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/uuid@1",
@@ -850,6 +924,11 @@
                   "nullable": false
                 },
                 "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "passwordHash": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -905,7 +984,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "30f89b4ffd88699992ea812975a7b8d68981c1d32c98319d1ad639cb20972c93"
+    "storageHash": "5cc7262591dbfe42a2a1c4f39fcfe4a81f0ad946e0c06bbc108e778feb9490ce"
   },
   "execution": {
     "executionHash": "7e43ad230e41c34f1e77d05e4c5f807a4330e96b39077d69e1379c0403838867",

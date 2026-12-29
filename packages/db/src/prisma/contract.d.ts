@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'30f89b4ffd88699992ea812975a7b8d68981c1d32c98319d1ad639cb20972c93'>;
+  StorageHashBase<'5cc7262591dbfe42a2a1c4f39fcfe4a81f0ad946e0c06bbc108e778feb9490ce'>;
 export type ExecutionHash =
   ExecutionHashBase<'7e43ad230e41c34f1e77d05e4c5f807a4330e96b39077d69e1379c0403838867'>;
 export type ProfileHash =
@@ -351,6 +351,8 @@ export namespace Models {
   export type public_Installation = {
     accountLogin: FieldOutputTypes['public']['Installation']['accountLogin'];
     createdAt: FieldOutputTypes['public']['Installation']['createdAt'];
+    githubAvatarUrl: FieldOutputTypes['public']['Installation']['githubAvatarUrl'];
+    githubEmail: FieldOutputTypes['public']['Installation']['githubEmail'];
     githubInstallationId: FieldOutputTypes['public']['Installation']['githubInstallationId'];
     id: FieldOutputTypes['public']['Installation']['id'];
     userId: FieldOutputTypes['public']['Installation']['userId'];
@@ -385,12 +387,15 @@ export namespace Models {
     readonly [RelationKeys]?: 'installation';
   };
   export type public_User = {
+    avatarUrl: FieldOutputTypes['public']['User']['avatarUrl'];
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
     email: FieldOutputTypes['public']['User']['email'];
+    emailVerified: FieldOutputTypes['public']['User']['emailVerified'];
     githubUserId: FieldOutputTypes['public']['User']['githubUserId'];
     googleId: FieldOutputTypes['public']['User']['googleId'];
     id: FieldOutputTypes['public']['User']['id'];
     name: FieldOutputTypes['public']['User']['name'];
+    passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
     phone: FieldOutputTypes['public']['User']['phone'];
     readonly [RelationKeys]?: never;
   };
@@ -437,6 +442,18 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly githubAvatarUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly githubEmail: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly githubInstallationId: {
@@ -687,6 +704,12 @@ type ContractBase = Omit<
             };
             readonly User: {
               columns: {
+                readonly avatarUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -701,6 +724,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly emailVerified: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly githubUserId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -710,7 +743,7 @@ type ContractBase = Omit<
                 readonly googleId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly id: {
@@ -720,6 +753,12 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly passwordHash: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -795,6 +834,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly githubAvatarUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly githubEmail: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly githubInstallationId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -825,6 +872,8 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly accountLogin: { readonly column: 'accountLogin' };
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly githubAvatarUrl: { readonly column: 'githubAvatarUrl' };
+                readonly githubEmail: { readonly column: 'githubEmail' };
                 readonly githubInstallationId: { readonly column: 'githubInstallationId' };
                 readonly id: { readonly column: 'id' };
                 readonly userId: { readonly column: 'userId' };
@@ -987,6 +1036,10 @@ type ContractBase = Omit<
           };
           readonly User: {
             readonly fields: {
+              readonly avatarUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -999,12 +1052,16 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly emailVerified: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly githubUserId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly googleId: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly id: {
@@ -1012,6 +1069,10 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
               readonly name: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly passwordHash: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -1025,12 +1086,15 @@ type ContractBase = Omit<
               readonly table: 'User';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly avatarUrl: { readonly column: 'avatarUrl' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly email: { readonly column: 'email' };
+                readonly emailVerified: { readonly column: 'emailVerified' };
                 readonly githubUserId: { readonly column: 'githubUserId' };
                 readonly googleId: { readonly column: 'googleId' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
+                readonly passwordHash: { readonly column: 'passwordHash' };
                 readonly phone: { readonly column: 'phone' };
               };
             };

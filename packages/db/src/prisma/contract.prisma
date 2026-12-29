@@ -1,4 +1,5 @@
 //  use prisma-8
+
 capabilities {
   +postgres18
   +postgresDriver
@@ -14,14 +15,18 @@ enum JobStatus {
   failed = "failed"
 }
 
+
 model User {
-  id                Uuid    @id @onCreate(uuid(7))
-  googleId          String   @unique
-  githubUserId      String?  @unique
-  email             String  @unique
-  name              String?
-  phone             String?
-  createdAt         DateTime @default(now())
+  id            Uuid     @id @onCreate(uuid(7))
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  googleId      String?  @unique   
+  passwordHash  String?            
+  githubUserId  String?  @unique
+  name          String?
+  phone         String?
+  createdAt     DateTime @default(now())
+  avatarUrl     String?
 }
 
 model Installation {
@@ -31,7 +36,8 @@ model Installation {
   userId                    Uuid
   user                      User @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt                 DateTime @default(now())
-
+  githubEmail               String?
+  githubAvatarUrl           String?
   @@index([userId])
 }
 

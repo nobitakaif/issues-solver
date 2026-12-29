@@ -1,0 +1,122 @@
+[
+  {
+    "id": "column.public.Installation.githubAvatarUrl",
+    "label": "Add column \"githubAvatarUrl\" to \"Installation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "githubAvatarUrl",
+        "table": "Installation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"githubAvatarUrl\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Installation",
+          "githubAvatarUrl"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"githubAvatarUrl\" on \"Installation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"githubAvatarUrl\"",
+        "sql": "ALTER TABLE \"public\".\"Installation\" ADD COLUMN \"githubAvatarUrl\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"githubAvatarUrl\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Installation",
+          "githubAvatarUrl"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"githubAvatarUrl\" on \"Installation\""
+        }
+      },
+      {
+        "description": "verify column \"githubAvatarUrl\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Installation",
+          "githubAvatarUrl",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Installation.githubEmail",
+    "label": "Add column \"githubEmail\" to \"Installation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "githubEmail",
+        "table": "Installation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"githubEmail\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Installation",
+          "githubEmail"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"githubEmail\" on \"Installation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"githubEmail\"",
+        "sql": "ALTER TABLE \"public\".\"Installation\" ADD COLUMN \"githubEmail\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"githubEmail\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Installation",
+          "githubEmail"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"githubEmail\" on \"Installation\""
+        }
+      },
+      {
+        "description": "verify column \"githubEmail\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Installation",
+          "githubEmail",
+          "text"
+        ]
+      }
+    ]
+  }
+]
