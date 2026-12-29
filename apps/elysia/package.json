@@ -11,6 +11,7 @@
   "dependencies": {
     "@elysia/cors": "^1.4.3",
     "@elysia/jwt": "^1.4.2",
+    "@octokit/app": "^16.1.5",
     "@repo/db": "workspace:*",
     "elysia": "latest",
     "google-auth-library": "^11.4.1",

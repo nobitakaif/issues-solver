@@ -6,8 +6,13 @@ import {readFileSync} from "fs"
 import { SignJWT, importPKCS8 } from 'jose'
 import { join } from "path"
 import { createPrivateKey, sign as nodeSign } from 'crypto'
+import { App } from "@octokit/app";
 
 const pem = readFileSync(process.env.GITHUB_PRIVATE_KEY_PATH!, 'utf-8')
+const gh = new App({
+    appId : process.env.GITHUB_APP_ID!,
+    privateKey : pem
+}) 
 
 export const github = new Elysia({prefix : "/github"})
     .use(jwt({
@@ -46,96 +51,90 @@ export const github = new Elysia({prefix : "/github"})
     })
     .get("/connect", async ({ userId, jwt, redirect }) => {
         const state = await jwt.sign({ userId, purpose: "github", exp: "10m" })
-        return redirect(`https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new?state=${state}`)
+        return {
+            url :`https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new?state=${state}`
+        }
     })
-
-    // .get("/callback", async ({ query, userId, jwt, redirect, status }) => {
-    //     const state = await jwt.verify(query.state)
-    //     if (!state || state.purpose !== "github" || state.userId !== userId || !query.code)
-    //         return status(400, "Invalid request")
-
-        
-    //     const { access_token } = await fetch("https://github.com/login/oauth/access_token", {
-    //         method: "POST",
-    //         headers: { Accept: "application/json", "Content-Type": "application/json" },
-    //         body: JSON.stringify({
-    //             client_id: process.env.GITHUB_CLIENT_ID,
-    //             client_secret: process.env.GITHUB_CLIENT_SECRET,
-    //             code: query.code,
-    //         }),
-    //     }).then(r => r.json()) as { access_token?: string }
-    //     if (!access_token) return status(400, "GitHub login failed")
-
-    //     const gh = (path: string) =>
-    //         fetch(`https://api.github.com${path}`, {
-    //             headers: { Authorization: `Bearer ${access_token}` },
-    //         }).then(r => r.json() as Promise<any>)
-
-        
-    //     const { installations } = await gh("/user/installations?per_page=100")
-    //     const found = installations?.find((i: any) => String(i.id) === query.installation_id)
-    //     if (!found) return status(403, "Not your installation")
-
-    //     const ghUser = await gh("/user")
-    //     await prisma.orm.public.User.where({ id: userId })
-    //         .updateFirst({ githubUserId: String(ghUser.id) })
-
-    //     const table = prisma.orm.public.Installation
-    //     const githubInstallationId = String(found.id)
-    //     let installation = await table.where({ githubInstallationId }).first()
-    //     if (installation && installation.userId !== userId)
-    //         return status(409, "Already connected to another account")
-    //     installation ??= await table.create({
-    //         githubInstallationId, accountLogin: found.account.login, userId,
-    //     })
-
-    //     const { repositories } = await gh(`/user/installations/${found.id}/repositories?per_page=100`)
-    //     const repos = prisma.orm.public.Repository
-    //     for (const r of repositories) {
-    //         const githubRepoId = String(r.id)
-    //         if (await repos.where({ githubRepoId }).first()) continue
-    //         await repos.create({
-    //             githubRepoId, fullName: r.full_name,
-    //             defaultBranch: r.default_branch, installationId: installation.id,
-    //         })
-    //     }
-
-    //     return redirect("http://localhost:3000/repos")
-    // },{
-    //     query: t.Object({
-    //         code: t.String(),
-    //         state: t.String(),
-    //         installation_id: t.String(),
-    //         setup_action: t.Optional(t.String()),
-    //     })
-    // })
-
-    .get("/callback", async({query, userId})=>{
-        const { code } = query
+    .get("/callback", async({query, userId, jwt})=>{
+        const { code, state, installation_id } = query
         console.log("-----------------reached here--------------------- ")
         console.log("code -> ", code)
-        const res = GithubServices.githubCallback({code, userId})
+        if (!code || !state) return status(400, "Missing code or state")
+
+        const payload = await jwt.verify(state)
+        if (!payload || payload.purpose !== "github") return status(401, "Invalid or expired state")
+        await GithubServices.githubCallback({code, userId : payload.userId as string, installationId : installation_id})
 
         return  Response.redirect("http://localhost:3000")
         
     }, {
         query : t.Object({
-            code : t.String()
+            code : t.String(),
+            state : t.String(), 
+            installation_id : t.String()
         })
     })
 
-    .get("/me", async ({ userId })=>{
-        const res = await prisma.orm.public.Installation.first({
-            userId : userId,
-        })
-        const avatar_url = res?.githubAvatarUrl
+    .get("/me", async ({ userId, status }) => {
+        if (!userId) return status(401, "Please log in")
+
+        const installation = await prisma.orm.public.Installation.first({ userId })
+
         return {
-            avatarUrl : avatar_url
+            connected: Boolean(installation),
+            avatarUrl: installation?.githubAvatarUrl ?? null,
+            username : installation?.accountLogin ?? null
         }
     })
-   
-    .get('/my-repos', async({})=>{
-        
+    .get('/my-repos', async ({ query, userId, status }) => {
+        const { count } = query
+        const installation = await prisma.orm.public.Installation.first({ userId })
+        if (!installation) return status(404, "Github not Connected")
+
+        const octokit = await gh.getInstallationOctokit(Number(installation.githubInstallationId))
+
+        const fetchPage = async (page: number) =>
+            (await octokit.request("GET /installation/repositories", { per_page: 100, page })).data
+
+        const first = await fetchPage(1)
+        const repos = [...first.repositories]
+
+        for (let page = 2; repos.length < first.total_count; page++) {
+            const next = await fetchPage(page)
+            if (next.repositories.length === 0) break
+            repos.push(...next.repositories)
+        }
+
+        return repos
+            .sort((a, b) => Date.parse(b.pushed_at ?? "") - Date.parse(a.pushed_at ?? ""))
+            .slice(0, count)
+            .map((r) => ({
+                id: r.id,
+                name: r.full_name,
+                language: r.language,
+                private: r.private,
+                defaultBranch: r.default_branch,
+                pushedAt: r.pushed_at,
+            }))
+    }, {
+        query: t.Object({
+            count: t.Number({ minimum: 1, maximum: 100 })
+        })
     })
 
-    
+    .get('/search-repos', async ({ query, userId, status }) => {
+        const installation = await prisma.orm.public.Installation.first({ userId })
+        if (!installation) return status(404, "Github not Connected")
+
+        const octokit = await gh.getInstallationOctokit(Number(installation.githubInstallationId))
+
+        const { data } = await octokit.request("GET /search/repositories", {
+            q: `${query.search} in:name user:${installation.accountLogin} fork:true`,
+            sort: "updated",
+            per_page: 5,
+        })
+
+        return data.items.map((r) => ({ id: r.id, name: r.full_name }))
+    }, {
+        query: t.Object({ search: t.String({ minLength: 1 }) })
+    })

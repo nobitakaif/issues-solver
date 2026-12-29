@@ -1,63 +1,55 @@
 import { prisma } from "@repo/db"
 
 export abstract class GithubServices{
-    static async githubCallback({ code, userId } : {code : string, userId : string}){
-        const { access_token } = await fetch("https://github.com/login/oauth/access_token",{
-            method : "POST",
-            headers : {
-                "Content-Type" : "application/json",
-                Accept : "application/json"
-            },
-            body : JSON.stringify({
-                client_id : process.env.GITHUB_CLIENT_ID!,
-                client_secret : process.env.GITHUB_CLIENT_SECRET!,
-                code : code,
-                redirect_uri : "http://localhost:8000/api/v1/github/callback"
+   static async githubCallback({ code, userId, installationId }: { code: string, userId: string, installationId: string }) {
+        const { access_token } = await fetch("https://github.com/login/oauth/access_token", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+                client_id: process.env.GITHUB_CLIENT_ID!,
+                client_secret: process.env.GITHUB_CLIENT_SECRET!,
+                code,
+                redirect_uri: "http://localhost:8000/api/v1/github/callback"
             })
-        }).then(r => r.json()) as {access_token? : string}
+        }).then(r => r.json()) as { access_token?: string }
 
-        console.log("access token -> ",access_token)
-        
-        const userData = await fetch("https://api.github.com/user", {
-            method : "GEt",
-            headers : {
-                Authorization : `Bearer ${access_token}`,
-                Accept : 'application/vnd.github+json'
-            }
-        }).then(r => r.json()) 
+        if (!access_token) throw new Error("GitHub token exchange failed")
 
-        const emailsRes = await fetch("https://api.github.com/user/emails", {
-            headers: { Authorization: `Bearer ${access_token}` },
-        });
-        const emails = await emailsRes.json();
-
-        console.log("user information -> ",userData)
-        
-        console.log("email ",emails)
-        const isExist = await prisma.orm.public.Installation.upsert({
-            create : {
-                accountLogin : userData.login,
-                githubInstallationId : userData.id,
-                userId : userId,
-                githubEmail : emails[0].email,
-                githubAvatarUrl : userData.avatar_url
-            },
-            update : {
-                accountLogin : userData.login,
-                githubInstallationId : userData.id,
-                userId : userId,
-                githubAvatarUrl : userData.avatar_url,
-                githubEmail : emails[0].email
-            },
-            conflictOn:['githubInstallationId']
-        })
-
-        return {
-            githubId : isExist.id,
-            githubProfile : isExist.githubAvatarUrl
+        const get = async (path: string) => {
+            const res = await fetch(`https://api.github.com${path}`, {
+                headers: {
+                    Authorization: `Bearer ${access_token}`,
+                    Accept: "application/vnd.github+json",
+                    "User-Agent": "patch-app"
+                }
+            })
+            if (!res.ok) throw new Error(`GitHub ${path}: ${res.status} ${await res.text()}`)
+            return res.json() as Promise<any>
         }
 
-        
+        const userData = await get("/user")
+        const emails = await get("/user/emails")
+        const { installations } = await get("/user/installations?per_page=100")
+
+        if (!installations.some((i: any) => String(i.id) === installationId)) {
+            throw new Error("This installation does not belong to the user")
+        }
+
+        const fields = {
+            accountLogin: userData.login,
+            githubInstallationId: installationId,
+            userId,
+            githubAvatarUrl: userData.avatar_url,
+            githubEmail: emails.find((e: any) => e.primary && e.verified)?.email
+        }
+
+        const saved = await prisma.orm.public.Installation.upsert({
+            create: fields,
+            update: fields,
+            conflictOn: ['githubInstallationId']
+        })
+
+        return { githubId: saved.id, githubProfile: saved.githubAvatarUrl }
     }
 }
 
