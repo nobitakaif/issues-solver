@@ -1,14 +1,11 @@
-"use client"
-import { Button } from "@/components/ui/button";
-import { UserProfile } from "@/components/user/user_info";
-import { client } from "@/lib/ekysia-client";
 
-export default function Page(){
+import { GitHub } from "@/components/github/ShowRepo";
+import { Navbar } from "@/components/navbar/navbar";
 
-  return <div>
-    <UserProfile/>
-    <Button onClick={() => {
-      window.location.href = "http://localhost:8000/api/v1/github/connect"
-    }}>Connect with github</Button>
+export default function Page() {
+
+  return <div className="h-screen flex flex-col gap-8">
+    <Navbar/>
+    <GitHub/>
   </div>
 }

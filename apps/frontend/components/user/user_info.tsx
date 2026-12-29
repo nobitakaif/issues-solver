@@ -1,6 +1,6 @@
 "use client"
 import Image from "next/image";
-import { client } from "@/lib/ekysia-client";
+import { client } from "@/lib/elysia-client";
 
 import { useEffect, useState } from "react";
 import { getCookie } from "cookies-next"

@@ -1,6 +1,7 @@
 "use client";
-import { client } from "@/lib/ekysia-client";
+import { client } from "@/lib/elysia-client";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
+import { redirect } from "next/navigation";
 
 const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!;
 
@@ -18,7 +19,7 @@ export default function GoogleButton() {
           const res = await client.api.v1.auth.google.callback.post({
             idToken: cre.credential!,
           });
-          console.log(res);
+          redirect("/")
         }}
         onError={() => console.log("Google login failed")}
       />
