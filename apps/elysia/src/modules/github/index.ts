@@ -138,3 +138,25 @@ export const github = new Elysia({prefix : "/github"})
     }, {
         query: t.Object({ search: t.String({ minLength: 1 }) })
     })
+    .delete("/disconnect", async({ userId })=>{
+        const installation = await prisma.orm.public.Installation.first({
+            userId,
+        })
+        if(!installation) return status(404, "Github is not Connected")
+        
+        try{
+            await gh.octokit.request("DELETE /app/installations/{installation_id}", {
+                installation_id : Number(installation.githubInstallationId)
+            })
+        }
+        catch(e : any){
+            if(e.status !== 404) throw e
+        }
+
+        await prisma.orm.public.Installation.where({
+            githubInstallationId : installation.githubInstallationId
+        }).deleteFirst()
+        return status(200, {
+            disconnected : true
+        })
+    })

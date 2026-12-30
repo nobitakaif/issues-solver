@@ -1,7 +1,13 @@
 import Elysia from "elysia";
+import { WebhookService } from "./service";
 
-export const webhook = new Elysia({prefix : "/github/webhook"})
+export const webhook = new Elysia({prefix : "/webhook"})
     .post("/", async({request})=>{
-        const raw = request.text()
         
+        const res = await WebhookService.issuesLabel({request})
+
+        return res
+        
+    }, {
+        parse : "none"
     })
