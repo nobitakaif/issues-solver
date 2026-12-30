@@ -9,6 +9,7 @@ export namespace GithubModel {
         private: t.Boolean(),
         defaultBranch: t.String(),
         pushedAt: t.String(),
+        installationId : t.String()
     }))
     export type MyRepoSuccess = UnwrapSchema<typeof myReposSuccess>
 
@@ -29,4 +30,14 @@ export namespace GithubModel {
         msg : t.String()
     })
     export type SearchRepoFailed = UnwrapSchema<typeof searchReposFailed>
+
+    export const saveRepoSchema = t.Object({
+        installationId : t.String(),
+        githubRepoId : t.String(),
+        triggerLabel : t.Any(),
+        isEnabled : t.Boolean(),
+        defaultBranch : t.String(),
+        fullName : t.String()
+    }) 
+    export type SaveRepoSchema = UnwrapSchema<typeof saveRepoSchema>
 }

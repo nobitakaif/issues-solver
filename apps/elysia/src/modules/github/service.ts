@@ -69,9 +69,9 @@ export abstract class GithubServices {
             status: 404,
             msg: "Github not Connected"
         }
-
+        console.log("insllati ", installation.githubInstallationId)
         const octokit = await gh.getInstallationOctokit(Number(installation.githubInstallationId))
-
+        
         const fetchPage = async (page: number) =>
             (await octokit.request("GET /installation/repositories", { per_page: 100, page })).data
 
@@ -84,6 +84,8 @@ export abstract class GithubServices {
             repos.push(...next.repositories)
         }
 
+        // console.log(repos[0])
+        
         return repos
             .sort((a, b) => Date.parse(b.pushed_at ?? "") - Date.parse(a.pushed_at ?? ""))
             .slice(0, count)
@@ -94,6 +96,7 @@ export abstract class GithubServices {
                 private: r.private,
                 defaultBranch: r.default_branch,
                 pushedAt: r.pushed_at ?? "",
+                installationId : installation.githubInstallationId
             }))
     }
 
@@ -136,6 +139,49 @@ export abstract class GithubServices {
         return status(200, {
             disconnected: true
         })
+    }
+
+    static async saveRepo({repo}: {repo : GithubModel.SaveRepoSchema}){
+        
+        const table = prisma.orm.public.Repository
+        const row = await table.where({
+            githubRepoId : repo.githubRepoId
+        }).first()
+        if(row){
+            await table.where({
+                id : row.id
+            }).updateFirst({
+                enabled : repo.isEnabled,
+            })
+            return{
+                msg : "un-watching successful"
+            }
+        }else{
+            console.log("<- creating -> ")
+            
+            const installation = await prisma.orm.public.Installation.where({
+                githubInstallationId : repo.installationId
+            }).first()
+            if(!installation){
+                return {
+                    msg : "something went wrong"
+                }
+            }
+            const res = await table.create({
+                githubRepoId : repo.githubRepoId,
+                fullName : repo.fullName,
+                defaultBranch : repo.defaultBranch,
+                installationId : installation.id,
+                enabled : repo.isEnabled,
+                triggerLabel : "ai-fix"
+            })
+            console.log(res)
+        }
+
+        return{
+            msg : "watching successful"
+        }
+        
     }
 }
 

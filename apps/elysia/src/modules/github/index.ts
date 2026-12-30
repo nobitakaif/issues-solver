@@ -95,7 +95,6 @@ export const github = new Elysia({ prefix: "/github" })
 
     .get('/search-repos', async ({ query, userId, status }) => {
         const res = await GithubServices.searchRepos({userId, search : query.search})
-        console.log(res)
         return res
     }, {
         query: t.Object({ search: t.String({ minLength: 1 }) })
@@ -104,6 +103,10 @@ export const github = new Elysia({ prefix: "/github" })
         const res = await GithubServices.disconnectGithub({userId})
         return res
     })
-    .post("/save-repo", async () => {
-
+    .post("/save-repo/", async ({ body }) => {
+        console.log("user body ->", body)
+        const res = GithubServices.saveRepo({repo : body})
+        return res
+    }, {
+        body : GithubModel.saveRepoSchema
     })
