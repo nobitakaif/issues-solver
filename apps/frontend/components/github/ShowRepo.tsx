@@ -10,6 +10,7 @@ import { motion } from "motion/react"
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 import { useRepoStore } from "@/zustand/RepoStore";
+import { RepoType } from "@/zustand/state";
 
 type Me = { connected: boolean; avatarUrl: string | null, username: string | null }
 
@@ -128,7 +129,8 @@ export function GithubRepos() {
                         language: el.language,
                         private: el.private,
                         defaultBranch: el.defaultBranch,
-                        pushedAt: el.pushedAt
+                        pushedAt: el.pushedAt,
+                        installationId : el.installationId
                     }))
                     setRepo(dump)
                 }
@@ -138,7 +140,6 @@ export function GithubRepos() {
 
             } finally {
                 setLoading(false)
-                console.log("repos -> ", repos)
             }
         })()
     }, [])
@@ -213,18 +214,35 @@ export function GithubRepos() {
                     <p className="text-sm text-zinc-500">No repositories found</p>
                 )}
 
-                {filtered.map((repo) => {
+                {filtered.map((repo : RepoType) => {
                     const on = !!enabled[repo.id]
-                    const branch = repo.default_branch ?? repo.defaultBranch
+                    const branch = repo.defaultBranch ?? repo.defaultBranch
                     return (
                         <div
                             key={repo.id}
                             className="flex shrink-0 items-center gap-3 rounded-xl border border-zinc-900/5 bg-white/60 px-4 py-3"
+                            onClick={async()=>{
+                                // const data = {
+                                //     default : repo
+                                // }
+                                repo.id
+                                console.log("current repo ->", repo)
+                                
+                                const res = await client.api.v1.github["save-repo"].post({
+                                    defaultBranch : repo.defaultBranch,
+                                    fullName : repo.name,
+                                    githubRepoId : repo.id.toString(),
+                                    installationId : repo.installationId,
+                                    isEnabled : true,
+                                    triggerLabel : "ai"
+                                })
+                                console.log("backend response -> ",res.data?.msg)
+                            }}
                         >
                             <BookMarked className="size-4 shrink-0 text-zinc-600" />
                             <div className="min-w-0 flex-1">
                                 <p className="truncate font-mono text-[13px] text-zinc-900">
-                                    {repo.full_name ?? repo.name}
+                                    {repo.name ?? repo.name}
                                 </p>
                                 <p className="text-[11px] text-zinc-500">
                                     {[repo.language, branch && `Default: ${branch}`]
@@ -241,7 +259,7 @@ export function GithubRepos() {
                                 type="button"
                                 role="switch"
                                 aria-checked={on}
-                                aria-label={`Watch ${repo.full_name ?? repo.name}`}
+                                aria-label={`Watch ${repo.name ?? repo.name}`}
                                 onClick={() =>
                                     setEnabled((p) => ({ ...p, [repo.id]: !on }))
                                 }
