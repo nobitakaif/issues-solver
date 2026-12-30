@@ -69,7 +69,7 @@ export abstract class GithubServices {
             status: 404,
             msg: "Github not Connected"
         }
-        console.log("insllati ", installation.githubInstallationId)
+        
         const octokit = await gh.getInstallationOctokit(Number(installation.githubInstallationId))
         
         const fetchPage = async (page: number) =>
@@ -84,8 +84,6 @@ export abstract class GithubServices {
             repos.push(...next.repositories)
         }
 
-        // console.log(repos[0])
-        
         return repos
             .sort((a, b) => Date.parse(b.pushed_at ?? "") - Date.parse(a.pushed_at ?? ""))
             .slice(0, count)
@@ -157,7 +155,7 @@ export abstract class GithubServices {
                 msg : "un-watching successful"
             }
         }else{
-            console.log("<- creating -> ")
+            
             
             const installation = await prisma.orm.public.Installation.where({
                 githubInstallationId : repo.installationId
@@ -175,7 +173,7 @@ export abstract class GithubServices {
                 enabled : repo.isEnabled,
                 triggerLabel : "ai-fix"
             })
-            console.log(res)
+
         }
 
         return{
