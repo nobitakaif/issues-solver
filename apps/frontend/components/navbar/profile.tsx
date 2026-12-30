@@ -2,6 +2,8 @@
 import { client } from "@/lib/elysia-client"
 import Image from "next/image"
 import { useEffect, useState } from "react"
+import { Button } from "../ui/button"
+import { redirect } from "next/navigation"
 
 type User = {
     name: string
@@ -46,7 +48,13 @@ export function Profile() {
         )
     }
 
-    if (!user) return null
+    if (!user) return <Button className="px-8 py-2 rounded-3xl cursor-pointer text-lg text-white bg-black" 
+        onClick={()=>{
+            redirect("/auth")
+        }}
+    >
+        login
+    </Button>
 
     const firstName = user.name.trim().split(/\s+/)[0]
 

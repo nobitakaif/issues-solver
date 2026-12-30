@@ -1,0 +1,22 @@
+
+export type  RepoType = {
+    id : number,
+    name : string,
+    language : string, 
+    private : boolean,
+    defaultBranch : string,
+    pushedAt : string
+}
+
+export interface RepoState{
+    repos : RepoType[]
+    selectedId : number[]
+}
+
+export interface RepoAction{
+    setRepo : (repos : RepoType[]) => void,
+    toggle : (id : number) => void,
+    reset : () => void,
+}
+
+export type RepoStore = RepoState & RepoAction

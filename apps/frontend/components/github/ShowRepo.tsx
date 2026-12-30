@@ -9,27 +9,28 @@ import Image from "next/image";
 import { motion } from "motion/react"
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
+import { useRepoStore } from "@/zustand/RepoStore";
 
-type Me = { connected: boolean; avatarUrl: string | null, username : string | null }
+type Me = { connected: boolean; avatarUrl: string | null, username: string | null }
 
-export function GitHub(){
+export function GitHub() {
     const [github, setGithub] = useState<Me | null>(null)
     const [loading, setLoading] = useState(true)
 
-    useEffect(()=>{
-        (async()=>{
+    useEffect(() => {
+        (async () => {
             try {
                 const { data } = await client.api.v1.github.me.get()
-                if (data){
+                if (data) {
                     setGithub(data)
-                    
-                } 
-                
+
+                }
+
             } finally {
                 setLoading(false)
             }
         })()
-    },[])
+    }, [])
 
     const connect = async () => {
         const { data, error } = await client.api.v1.github.connect.get()
@@ -49,10 +50,10 @@ export function GitHub(){
                     <span className="text-[#71717A]">Loading...</span>
                 ) : github?.connected ? (
                     <>
-                        <ConnectedCard username={github.username!} avatarUrl={github.avatarUrl}/>
-                        <GithubRepos/>
-                        <Separator className={"w-full bg-[#71717a]/30"}/>
-                        <Footer/>
+                        <ConnectedCard username={github.username!} avatarUrl={github.avatarUrl} />
+                        <GithubRepos />
+                        <Separator className={"w-full bg-[#71717a]/30"} />
+                        <Footer />
                     </>
                 ) : (
                     <>
@@ -68,10 +69,10 @@ export function GitHub(){
 }
 
 
-function ConnectedCard({ username, avatarUrl } : {username: string, avatarUrl : string | null}){
+function ConnectedCard({ username, avatarUrl }: { username: string, avatarUrl: string | null }) {
     return <div className="w-full bg-white h-14 rounded-lg px-4.5 py-4 flex items-center gap-2">
         <div className="flex gap-2 items-center w-full">
-                <FaSquareGithub size={40}/>
+            <FaSquareGithub size={40} />
             <div className="flex flex-col gap ">
                 <h1 className="text-sm font-[Geist] font-semibold">
                     GitHub Account Connected
@@ -82,15 +83,15 @@ function ConnectedCard({ username, avatarUrl } : {username: string, avatarUrl : 
             </div>
         </div>
         <div className="flex justify-end w-full items-center gap-4">
-            {avatarUrl ? 
-                <Image src={avatarUrl} alt="user github profile" width={30} height={30} className="rounded-lg"/> 
+            {avatarUrl ?
+                <Image src={avatarUrl} alt="user github profile" width={30} height={30} className="rounded-lg" />
                 :
                 <span className="text-[#3F3F46] rounded-xl border w-fit px-3 text-xs border-[#18181B]/9 font-mono bg-[#18181B]/5">
                     Connected
                 </span>
             }
             <motion.span whileHover={{
-                y : -1
+                y: -1
             }} className="underline font-[Geist] uppercase text-xs cursor-pointer">
                 Manage
             </motion.span>
@@ -101,7 +102,9 @@ function ConnectedCard({ username, avatarUrl } : {username: string, avatarUrl : 
 
 
 export function GithubRepos() {
-    const [repos, setRepos] = useState<any[]>([])
+
+    const { repos, setRepo } = useRepoStore()
+
     const [search, setSearch] = useState("")
     const [searchResults, setSearchResults] = useState<any[] | null>(null)
     const [searching, setSearching] = useState(false)
@@ -111,16 +114,31 @@ export function GithubRepos() {
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const abortRef = useRef<AbortController | null>(null)
 
-    // initial load
+
     useEffect(() => {
         (async () => {
             try {
-                const { data } = await client.api.v1.github["my-repos"].get({ query: { count: 4 } })
-                const res = data as any
-                const list = Array.isArray(res) ? res : res?.repositories
-                setRepos(Array.isArray(list) ? list : [])
+                const { data, status } = await client.api.v1.github["my-repos"].get({ query: { count: 4 } })
+                const res = data
+                console.log("res -> ", res)
+                if (status === 200) {
+                    const dump = (res ?? []).map((el) => ({
+                        id: el.id,
+                        name: el.name,
+                        language: el.language,
+                        private: el.private,
+                        defaultBranch: el.defaultBranch,
+                        pushedAt: el.pushedAt
+                    }))
+                    setRepo(dump)
+                }
+                else if (status === 400) {
+                    setRepo([])
+                }
+
             } finally {
                 setLoading(false)
+                console.log("repos -> ", repos)
             }
         })()
     }, [])
@@ -148,11 +166,12 @@ export function GithubRepos() {
                     query: { search: value },
                     fetch: { signal: controller.signal },
                 })
-                const list = (data ?? []).map((r: any) => ({
+                console.log("data", data)
+                const list = Array.isArray(data) ? data.map((r) => ({
                     id: r.id,
                     name: r.name,
                     full_name: r.name,
-                }))
+                })) : []
                 setSearchResults(list)
             } catch (err) {
                 if ((err as Error).name !== "AbortError") {
@@ -168,9 +187,9 @@ export function GithubRepos() {
     const baseList = searchResults ?? repos
     const filtered = searchResults
         ? searchResults
-        : baseList.filter((r) =>
-              (r.full_name ?? r.name).toLowerCase().includes(search.toLowerCase())
-          )
+        : baseList?.filter((r) =>
+            (r.full_name ?? r.name).toLowerCase().includes(search.toLowerCase())
+        )
 
     return (
         <div className="flex w-full flex-col gap-3 font-[Geist]">
@@ -226,9 +245,8 @@ export function GithubRepos() {
                                 onClick={() =>
                                     setEnabled((p) => ({ ...p, [repo.id]: !on }))
                                 }
-                                className={`flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0.5 ${
-                                    on ? "justify-end bg-[#18181B]" : "justify-start bg-zinc-300"
-                                }`}
+                                className={`flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0.5 ${on ? "justify-end bg-[#18181B]" : "justify-start bg-zinc-300"
+                                    }`}
                             >
                                 <span className="size-4 rounded-full bg-white" />
                             </button>
@@ -240,7 +258,7 @@ export function GithubRepos() {
     )
 }
 
-function Footer(){
+function Footer() {
     return <div className="flex justify-between w-full items-center">
         <div className="flex gap-2 items-center">
             <span className="border rounded-xl px-3 bg-[#3F3F46]/14 font-[Geist] text-sm text-center">ai-fix</span>
