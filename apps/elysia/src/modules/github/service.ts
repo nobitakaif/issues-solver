@@ -1,7 +1,18 @@
 import { prisma } from "@repo/db"
+import { status } from "elysia"
+import { readFileSync } from "fs"
+import { App } from "@octokit/app";
+import { GithubModel } from "./model";
 
-export abstract class GithubServices{
-   static async githubCallback({ code, userId, installationId }: { code: string, userId: string, installationId: string }) {
+
+const pem = readFileSync(process.env.GITHUB_PRIVATE_KEY_PATH!, 'utf-8')
+const gh = new App({
+    appId: process.env.GITHUB_APP_ID!,
+    privateKey: pem
+})
+
+export abstract class GithubServices {
+    static async githubCallback({ code, userId, installationId }: { code: string, userId: string, installationId: string }) {
         const { access_token } = await fetch("https://github.com/login/oauth/access_token", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -50,6 +61,81 @@ export abstract class GithubServices{
         })
 
         return { githubId: saved.id, githubProfile: saved.githubAvatarUrl }
+    }
+
+    static async myRepos({ userId, count }: { userId: string, count: number }): Promise<GithubModel.MyRepoSuccess | GithubModel.MyReposFailed> {
+        const installation = await prisma.orm.public.Installation.first({ userId })
+        if (!installation) return {
+            status: 404,
+            msg: "Github not Connected"
+        }
+
+        const octokit = await gh.getInstallationOctokit(Number(installation.githubInstallationId))
+
+        const fetchPage = async (page: number) =>
+            (await octokit.request("GET /installation/repositories", { per_page: 100, page })).data
+
+        const first = await fetchPage(1)
+        const repos = [...first.repositories]
+
+        for (let page = 2; repos.length < first.total_count; page++) {
+            const next = await fetchPage(page)
+            if (next.repositories.length === 0) break
+            repos.push(...next.repositories)
+        }
+
+        return repos
+            .sort((a, b) => Date.parse(b.pushed_at ?? "") - Date.parse(a.pushed_at ?? ""))
+            .slice(0, count)
+            .map((r) => ({
+                id: Number(r.id),
+                name: r.full_name,
+                language: r.language ?? "",
+                private: r.private,
+                defaultBranch: r.default_branch,
+                pushedAt: r.pushed_at ?? "",
+            }))
+    }
+
+    static async searchRepos({userId, search } : {userId : string, search : string}) : Promise<GithubModel.SearchRepoSuccess | GithubModel.SearchRepoFailed>{
+        const installation = await prisma.orm.public.Installation.first({ userId })
+        if (!installation) return {
+            status : 404,
+            msg : "Github not Connected"
+        }
+
+        const octokit = await gh.getInstallationOctokit(Number(installation.githubInstallationId))
+
+        const { data } = await octokit.request("GET /search/repositories", {
+            q: `${search} in:name user:${installation.accountLogin} fork:true`,
+            sort: "updated",
+            per_page: 5,
+        })
+
+        return data.items.map((r) => ({ id: r.id, name: r.full_name }))
+    }
+
+    static async disconnectGithub({userId } : {userId : string}){
+        const installation = await prisma.orm.public.Installation.first({
+            userId,
+        })
+        if (!installation) return status(404, "Github is not Connected")
+
+        try {
+            await gh.octokit.request("DELETE /app/installations/{installation_id}", {
+                installation_id: Number(installation.githubInstallationId)
+            })
+        }
+        catch (e: any) {
+            if (e.status !== 404) throw e
+        }
+
+        await prisma.orm.public.Installation.where({
+            githubInstallationId: installation.githubInstallationId
+        }).deleteFirst()
+        return status(200, {
+            disconnected: true
+        })
     }
 }
 
