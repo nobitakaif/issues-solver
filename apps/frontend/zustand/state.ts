@@ -6,7 +6,8 @@ export type  RepoType = {
     private : boolean,
     defaultBranch : string,
     pushedAt : string,
-    installationId : string
+    installationId : string,
+    enabled : boolean
 }
 
 export interface RepoState{

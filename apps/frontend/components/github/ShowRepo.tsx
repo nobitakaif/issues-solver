@@ -103,94 +103,59 @@ function ConnectedCard({ username, avatarUrl }: { username: string, avatarUrl: s
 
 
 export function GithubRepos() {
-
     const { repos, setRepo } = useRepoStore()
-
     const [search, setSearch] = useState("")
-    const [searchResults, setSearchResults] = useState<any[] | null>(null)
-    const [searching, setSearching] = useState(false)
-    const [enabled, setEnabled] = useState<Record<number, boolean>>({})
+    const [results, setResults] = useState<RepoType[]>([])
     const [loading, setLoading] = useState(true)
-
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const abortRef = useRef<AbortController | null>(null)
-
+    const [saving, setSaving] = useState<number | null>(null)
 
     useEffect(() => {
-        (async () => {
-            try {
-                const { data, status } = await client.api.v1.github["my-repos"].get({ query: { count: 4 } })
-                const res = data
-                console.log("res -> ", res)
-                if (status === 200) {
-                    const dump = (res ?? []).map((el) => ({
-                        id: el.id,
-                        name: el.name,
-                        language: el.language,
-                        private: el.private,
-                        defaultBranch: el.defaultBranch,
-                        pushedAt: el.pushedAt,
-                        installationId : el.installationId
-                    }))
-                    setRepo(dump)
-                }
-                else if (status === 400) {
-                    setRepo([])
-                }
+        let cancelled = false
+        const text = search.trim()
+        setLoading(true)
+        setResults([])
 
-            } finally {
-                setLoading(false)
+        const timer = setTimeout(async () => {
+            const { data } = await client.api.v1.github["my-repos"].get({
+                query: text ? { count: 20 } : { count: 4 }
+            })
+            if (cancelled) return
+            if (Array.isArray(data)) {
+                const list = data as RepoType[]
+                text ? setResults(list) : setRepo(list)
             }
-        })()
-    }, [])
+            setLoading(false)
+        }, text ? 400 : 0)
 
+        return () => { cancelled = true; clearTimeout(timer) }
+    }, [search, setRepo])
 
-    const handleSearch = (value: string) => {
-        setSearch(value)
-
-        if (timerRef.current) clearTimeout(timerRef.current)
-        abortRef.current?.abort()
-
-        if (!value.trim()) {
-            setSearchResults(null)
-            setSearching(false)
-            return
-        }
-
-        setSearching(true)
-        const controller = new AbortController()
-        abortRef.current = controller
-
-        timerRef.current = setTimeout(async () => {
-            try {
-                const { data } = await client.api.v1.github["search-repos"].get({
-                    query: { search: value },
-                    fetch: { signal: controller.signal },
-                })
-                console.log("data", data)
-                const list = Array.isArray(data) ? data.map((r) => ({
-                    id: r.id,
-                    name: r.name,
-                    full_name: r.name,
-                })) : []
-                setSearchResults(list)
-            } catch (err) {
-                if ((err as Error).name !== "AbortError") {
-                    console.error("search failed", err)
-                    setSearchResults([])
-                }
-            } finally {
-                if (!controller.signal.aborted) setSearching(false)
-            }
-        }, 400)
+   
+    const markRepo = (id: number, enabled: boolean) => {
+        const update = (list: RepoType[]) => list.map((r) => r.id === id ? { ...r, enabled } : r)
+        setRepo(update(useRepoStore.getState().repos))
+        setResults(update)
     }
 
-    const baseList = searchResults ?? repos
-    const filtered = searchResults
-        ? searchResults
-        : baseList?.filter((r) =>
-            (r.full_name ?? r.name).toLowerCase().includes(search.toLowerCase())
-        )
+    const toggle = async (repo: RepoType) => {
+        const next = !repo.enabled
+        setSaving(repo.id)
+        markRepo(repo.id, next)   
+
+        const { error, data } = await client.api.v1.github["save-repo"].post({
+            githubRepoId: String(repo.id),
+            fullName: repo.name,
+            defaultBranch: repo.defaultBranch,
+            installationId: repo.installationId,
+            isEnabled: next,
+            triggerLabel: "ai-fix"
+        })
+        console.log("msg -> ",data?.msg)
+        if (error) markRepo(repo.id, !next)
+        setSaving(null)
+    }
+
+    const list = search.trim() ? results : repos
 
     return (
         <div className="flex w-full flex-col gap-3 font-[Geist]">
@@ -198,79 +163,32 @@ export function GithubRepos() {
                 <h3 className="text-sm font-semibold text-zinc-900">Select repositories</h3>
                 <div className="relative w-65">
                     <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                    <Input
-                        value={search}
-                        onChange={(e) => handleSearch(e.target.value)}
-                        placeholder="Search repositories..."
-                        className="w-full rounded-lg bg-white/60 pl-9"
-                    />
+                    <Input value={search} onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search repositories..." className="w-full rounded-lg bg-white/60 pl-9" />
                 </div>
             </div>
 
             <div className="flex max-h-80 flex-col gap-3 overflow-y-auto">
                 {loading && <p className="text-sm text-zinc-500">Loading...</p>}
-                {searching && <p className="text-sm text-zinc-500">Searching...</p>}
-                {!loading && !searching && filtered.length === 0 && (
-                    <p className="text-sm text-zinc-500">No repositories found</p>
-                )}
+                {!loading && list.length === 0 && <p className="text-sm text-zinc-500">No repositories found</p>}
 
-                {filtered.map((repo : RepoType) => {
-                    const on = !!enabled[repo.id]
-                    const branch = repo.defaultBranch ?? repo.defaultBranch
-                    return (
-                        <div
-                            key={repo.id}
-                            className="flex shrink-0 items-center gap-3 rounded-xl border border-zinc-900/5 bg-white/60 px-4 py-3"
-                            onClick={async()=>{
-                                // const data = {
-                                //     default : repo
-                                // }
-                                repo.id
-                                console.log("current repo ->", repo)
-                                
-                                const res = await client.api.v1.github["save-repo"].post({
-                                    defaultBranch : repo.defaultBranch,
-                                    fullName : repo.name,
-                                    githubRepoId : repo.id.toString(),
-                                    installationId : repo.installationId,
-                                    isEnabled : true,
-                                    triggerLabel : "ai"
-                                })
-                                console.log("backend response -> ",res.data?.msg)
-                            }}
-                        >
-                            <BookMarked className="size-4 shrink-0 text-zinc-600" />
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate font-mono text-[13px] text-zinc-900">
-                                    {repo.name ?? repo.name}
-                                </p>
-                                <p className="text-[11px] text-zinc-500">
-                                    {[repo.language, branch && `Default: ${branch}`]
-                                        .filter(Boolean)
-                                        .join(" · ")}
-                                </p>
-                            </div>
-                            {on && (
-                                <span className="rounded-full border border-zinc-900/9 bg-zinc-900/5 px-2.5 py-1 font-mono text-[11px] text-zinc-700">
-                                    ai-fix synced
-                                </span>
-                            )}
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-checked={on}
-                                aria-label={`Watch ${repo.name ?? repo.name}`}
-                                onClick={() =>
-                                    setEnabled((p) => ({ ...p, [repo.id]: !on }))
-                                }
-                                className={`flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0.5 ${on ? "justify-end bg-[#18181B]" : "justify-start bg-zinc-300"
-                                    }`}
-                            >
-                                <span className="size-4 rounded-full bg-white" />
-                            </button>
+                {list.map((repo) => (
+                    <div key={repo.id} className="flex shrink-0 items-center gap-3 rounded-xl border border-zinc-900/5 bg-white/60 px-4 py-3">
+                        <BookMarked className="size-4 shrink-0 text-zinc-600" />
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate font-mono text-[13px] text-zinc-900">{repo.name}</p>
+                            <p className="text-[11px] text-zinc-500">
+                                {[repo.language, repo.defaultBranch && `Default: ${repo.defaultBranch}`].filter(Boolean).join(" · ")}
+                            </p>
                         </div>
-                    )
-                })}
+                        {repo.enabled && <span className="rounded-full bg-zinc-900/5 px-2.5 py-1 font-mono text-[11px] text-zinc-700">ai-fix enabled</span>}
+                        <button type="button" role="switch" aria-checked={repo.enabled} aria-label={`Watch ${repo.name}`}
+                            disabled={saving !== null} onClick={() => toggle(repo)}
+                            className={`flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0.5 disabled:opacity-50 ${repo.enabled ? "justify-end bg-[#18181B]" : "justify-start bg-zinc-300"}`}>
+                            <span className="size-4 rounded-full bg-white" />
+                        </button>
+                    </div>
+                ))}
             </div>
         </div>
     )
