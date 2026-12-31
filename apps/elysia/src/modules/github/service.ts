@@ -84,7 +84,9 @@ export abstract class GithubServices {
             repos.push(...next.repositories)
         }
 
-        return repos
+        
+        
+        const res =  repos
             .sort((a, b) => Date.parse(b.pushed_at ?? "") - Date.parse(a.pushed_at ?? ""))
             .slice(0, count)
             .map((r) => ({
@@ -96,6 +98,21 @@ export abstract class GithubServices {
                 pushedAt: r.pushed_at ?? "",
                 installationId : installation.githubInstallationId
             }))
+
+        const repId = res.map((r) => String(r.id))
+
+        const isSynced = await prisma.orm.public.Repository
+            .where((r) =>r.githubRepoId.in(repId)).select("enabled", "githubRepoId")
+            .all()
+        
+        const enabledById = new Map(isSynced.map((r) => [r.githubRepoId, r.enabled]))
+        console.log("only rep id ",repId)
+        console.log('latest 4 ', isSynced)
+        return res.map((re)=>({
+            ...re,
+            enabled : enabledById.get(String(re.id)) ?? false,
+        }))
+        
     }
 
     static async searchRepos({userId, search } : {userId : string, search : string}) : Promise<GithubModel.SearchRepoSuccess | GithubModel.SearchRepoFailed>{
@@ -173,13 +190,12 @@ export abstract class GithubServices {
                 enabled : repo.isEnabled,
                 triggerLabel : "ai-fix"
             })
-
         }
 
         return{
             msg : "watching successful"
         }
-        
     }
+
 }
 

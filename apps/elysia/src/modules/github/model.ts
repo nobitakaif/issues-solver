@@ -9,7 +9,8 @@ export namespace GithubModel {
         private: t.Boolean(),
         defaultBranch: t.String(),
         pushedAt: t.String(),
-        installationId : t.String()
+        installationId : t.String(),
+        enabled : t.Boolean()
     }))
     export type MyRepoSuccess = UnwrapSchema<typeof myReposSuccess>
 
